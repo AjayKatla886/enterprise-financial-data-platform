@@ -21,10 +21,8 @@ import com.financialplatform.common.response.PageResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import com.financialplatform.account.dto.AccountStatementResponse;
-import com.financialplatform.account.specification.BalanceOperationSpecification;
-import com.financialplatform.common.response.PageResponse;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import com.financialplatform.account.entity.AccountHoldStatus;
+import com.financialplatform.account.repository.AccountHoldRepository;
 
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
@@ -47,6 +45,7 @@ public class BalanceOperationService {
 
     private final AccountRepository accountRepository;
     private final BalanceOperationRepository balanceOperationRepository;
+    private final AccountHoldRepository accountHoldRepository;
 
     @Transactional
     public BalanceOperation applyBalanceOperation(
@@ -109,6 +108,10 @@ public class BalanceOperationService {
                 );
 
         LocalDateTime now = LocalDateTime.now();
+
+        if (request.operationType() == BalanceOperationType.DEBIT) {
+            validateAvailableFunds(account, request.amount(), now);
+        }
 
         account.setBalance(balanceAfter);
         account.setUpdatedAt(now);
@@ -326,6 +329,8 @@ public class BalanceOperationService {
                 );
 
         LocalDateTime now = LocalDateTime.now();
+
+        validateAvailableFunds(sourceAccount, request.amount(), now);
 
         sourceAccount.setBalance(sourceBalanceAfter);
         sourceAccount.setUpdatedAt(now);
@@ -990,6 +995,30 @@ public class BalanceOperationService {
 
             throw new IllegalStateException(
                     "Account statement ledger is inconsistent"
+            );
+        }
+    }
+
+    private void validateAvailableFunds(
+            Account account,
+            BigDecimal amount,
+            LocalDateTime now) {
+
+        BigDecimal heldAmount = defaultAmount(
+                accountHoldRepository.sumActiveHoldAmount(
+                        account.getAccountId(),
+                        AccountHoldStatus.ACTIVE,
+                        now
+                )
+        );
+
+        BigDecimal availableBalance = account.getBalance().subtract(heldAmount);
+
+        if (availableBalance.compareTo(amount) < 0) {
+            throw new AccountBusinessException(
+                    ErrorCode.INSUFFICIENT_AVAILABLE_BALANCE,
+                    "Insufficient available balance for account ID: "
+                            + account.getAccountId()
             );
         }
     }

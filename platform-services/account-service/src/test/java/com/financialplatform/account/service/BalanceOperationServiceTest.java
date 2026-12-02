@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
+import com.financialplatform.account.repository.AccountHoldRepository;
 
 @ExtendWith(MockitoExtension.class)
 class BalanceOperationServiceTest {
@@ -45,6 +46,8 @@ class BalanceOperationServiceTest {
 
     @Mock
     private BalanceOperationRepository balanceOperationRepository;
+    @Mock
+    private AccountHoldRepository accountHoldRepository;
 
     @InjectMocks
     private BalanceOperationService balanceOperationService;
